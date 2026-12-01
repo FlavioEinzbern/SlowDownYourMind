@@ -203,10 +203,58 @@ export class SessionPlayer {
     this.setState('paused');
   }
 
-  resume() {
+  updateOptions(patch = {}) {
+    const prevVoiceId = this.options.voiceId;
+    this.options = { ...this.options, ...patch };
+
+    if (!this.adapter || this.state === 'idle' || this.state === 'finished') {
+      return;
+    }
+
+    const voiceChanged =
+      'voiceId' in patch && patch.voiceId !== prevVoiceId;
+
+    if (!voiceChanged) return;
+
+    // Clear stale prefetched buffers from the previous voice without killing an active gap
+    if (this.adapter.prefetchCache && typeof this.adapter.prefetchCache.clear === 'function') {
+      this.adapter.prefetchCache.clear();
+    }
+
+    // If paused or resting in a gap, pre-initialize & prefetch the new voice seamlessly
+    if (this.state === 'gap' || this.state === 'paused') {
+      const targetIdx = this.state === 'gap' ? this.index + 1 : this.index;
+      const expectedVoice = this.options.voiceId;
+      Promise.resolve(this.adapter.init(this.options))
+        .then(() => {
+          if (this.options.voiceId !== expectedVoice) return;
+          if (this.state === 'gap' || this.state === 'paused') {
+            this.prefetchAt(targetIdx);
+          }
+        })
+        .catch(() => {
+          // Any init error will be surfaced cleanly when the next segment actually plays
+        });
+    }
+  }
+
+  async resume() {
     if (this.state !== 'paused') return;
 
     const token = ++this.runToken;
+    this.setState('loading');
+
+    try {
+      await this.adapter?.init(this.options);
+    } catch (err) {
+      if (token !== this.runToken) return;
+      this.setState('paused');
+      this.onError(err?.message || 'Failed to initialize voice.');
+      return;
+    }
+
+    if (token !== this.runToken) return;
+
     this.ambientEngine.startBed();
 
     if (this.pausedDuring === 'gap') {

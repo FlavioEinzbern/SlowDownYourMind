@@ -1,6 +1,10 @@
 /**
  * Piper TTS Web Adapter (VITS/ONNX via @mintplex-labs/piper-tts-web).
  * Supports native English, Spanish, and Portuguese voices offline after first download.
+ *
+ * Option B voice switching: terminates and respawns the Web Worker whenever voiceId
+ * changes, bypassing piper-tts-web's TtsSession._instance singleton bug and freeing
+ * 100% of the previous voice's ONNX WASM memory immediately.
  */
 
 const PIPER_VOICES = {
@@ -29,7 +33,10 @@ export class PiperAdapter {
     this.id = 'piper';
     this.ambientEngine = ambientEngine;
     this.worker = null;
-    this.readyVoices = new Set();
+    this.activeVoiceId = null;
+    this.workerReady = false;
+    this.initPromise = null;
+    this.downloadedVoices = new Set();
     this.reqId = 0;
     this.pending = new Map();
     this.prefetchCache = new Map();
@@ -39,20 +46,42 @@ export class PiperAdapter {
   }
 
   isReady(voiceId) {
-    return voiceId ? this.readyVoices.has(voiceId) : this.readyVoices.size > 0;
+    if (voiceId) {
+      return this.downloadedVoices.has(voiceId);
+    }
+    return this.workerReady && this.activeVoiceId !== null;
   }
 
   getVoices(lang = 'en') {
     return PIPER_VOICES[lang] || PIPER_VOICES.en;
   }
 
-  ensureWorker() {
-    if (this.worker) return this.worker;
-    this.worker = new Worker(new URL('./piperWorker.js', import.meta.url), {
+  terminateWorker() {
+    this.cancelPlaybackOnly();
+    this.prefetchCache.clear();
+    if (this.worker) {
+      try {
+        this.worker.terminate();
+      } catch (_) {}
+      this.worker = null;
+    }
+    // Reject any orphaned requests from the terminated worker cleanly
+    for (const entry of this.pending.values()) {
+      entry.reject(new Error('Piper voice changed'));
+    }
+    this.pending.clear();
+    this.activeVoiceId = null;
+    this.workerReady = false;
+    this.initPromise = null;
+  }
+
+  spawnWorker() {
+    const worker = new Worker(new URL('./piperWorker.js', import.meta.url), {
       type: 'module',
     });
 
-    this.worker.onmessage = (event) => {
+    worker.onmessage = (event) => {
+      if (this.worker !== worker) return; // Ignore stale messages after respawn
       const msg = event.data || {};
       if (msg.type === 'progress' || msg.type === 'status') {
         if (this.onProgress) {
@@ -65,7 +94,8 @@ export class PiperAdapter {
       }
 
       if (msg.type === 'ready') {
-        if (msg.voiceId) this.readyVoices.add(msg.voiceId);
+        if (msg.voiceId) this.downloadedVoices.add(msg.voiceId);
+        this.workerReady = true;
         if (this.onProgress) {
           this.onProgress({ progress: 100, message: 'Ready', ready: true });
         }
@@ -73,6 +103,8 @@ export class PiperAdapter {
       }
 
       if (msg.type === 'init_done') {
+        if (msg.voiceId) this.downloadedVoices.add(msg.voiceId);
+        this.workerReady = true;
         const entry = this.pending.get(msg.id);
         if (entry) {
           this.pending.delete(msg.id);
@@ -99,35 +131,61 @@ export class PiperAdapter {
       }
     };
 
-    this.worker.onerror = (err) => {
+    worker.onerror = (err) => {
+      if (this.worker !== worker) return;
       const error = new Error(err.message || 'Piper worker error');
       for (const entry of this.pending.values()) {
         entry.reject(error);
       }
       this.pending.clear();
+      this.workerReady = false;
+      this.initPromise = null;
     };
 
-    return this.worker;
+    this.worker = worker;
+    return worker;
   }
 
   init({ voiceId, lang = 'en' } = {}) {
     const resolvedVoice = voiceId || this.getVoices(lang)[0]?.id || 'en_US-hfc_female-medium';
-    if (this.readyVoices.has(resolvedVoice)) return Promise.resolve();
+
+    // Already loaded and ready for this exact voice
+    if (this.worker && this.activeVoiceId === resolvedVoice) {
+      if (this.workerReady) return Promise.resolve();
+      if (this.initPromise) return this.initPromise;
+    }
+
+    // Switching to a different Piper voice: terminate old worker to reset TtsSession & free WASM RAM
+    if (this.worker && this.activeVoiceId !== resolvedVoice) {
+      this.terminateWorker();
+    }
 
     let worker;
     try {
-      worker = this.ensureWorker();
+      worker = this.worker || this.spawnWorker();
     } catch {
       return Promise.reject(
         new Error('Could not start Piper Web Worker. Run the app via http://localhost.')
       );
     }
 
-    return new Promise((resolve, reject) => {
+    this.activeVoiceId = resolvedVoice;
+    this.workerReady = false;
+
+    const promise = new Promise((resolve, reject) => {
       const id = ++this.reqId;
       this.pending.set(id, { resolve, reject });
       worker.postMessage({ type: 'init', id, voiceId: resolvedVoice });
+    }).catch((err) => {
+      if (this.activeVoiceId === resolvedVoice) {
+        this.initPromise = null;
+        this.workerReady = false;
+      }
+      throw err;
     });
+
+    this.initPromise = promise;
+    return promise;
   }
 
   cacheKey(text, voiceId) {
@@ -143,6 +201,10 @@ export class PiperAdapter {
     const promise = this.init({ voiceId }).then(
       () =>
         new Promise((resolve, reject) => {
+          if (!this.worker || this.activeVoiceId !== voiceId) {
+            reject(new Error('Piper voice changed'));
+            return;
+          }
           const id = ++this.reqId;
           this.pending.set(id, { resolve, reject });
           this.worker.postMessage({
@@ -164,7 +226,9 @@ export class PiperAdapter {
 
   prefetch(text, { voiceId, lang = 'en' } = {}) {
     const resolvedVoice = voiceId || this.getVoices(lang)[0]?.id;
-    if (!resolvedVoice || !this.readyVoices.has(resolvedVoice) || !text) return;
+    if (!resolvedVoice || !text) return;
+    // Only prefetch if this exact voice is already active and ready in the worker
+    if (!this.workerReady || this.activeVoiceId !== resolvedVoice) return;
     this.generateWav(text, resolvedVoice).catch(() => {});
   }
 

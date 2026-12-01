@@ -814,7 +814,9 @@ el.rateSlider.addEventListener('input', () => {
 });
 
 el.voiceSelect.addEventListener('change', () => {
-  setSavedVoice(state.engine, state.lang, el.voiceSelect.value);
+  const newVoiceId = el.voiceSelect.value;
+  setSavedVoice(state.engine, state.lang, newVoiceId);
+  player.updateOptions({ voiceId: newVoiceId });
   updateEngineNotices();
   savePrefs();
 });
