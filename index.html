@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slow Down Your Mind</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <h1 data-i18n="appTitle">Slow Down Your Mind</h1>
+        <p class="subtitle" data-i18n="appSubtitle">Notice the quiet space between words</p>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="segmented lang-switch" role="group" aria-label="Language">
+          <button type="button" class="seg-btn active" data-lang="en">EN</button>
+          <button type="button" class="seg-btn" data-lang="es">ES</button>
+          <button type="button" class="seg-btn" data-lang="pt">PT</button>
+        </div>
+        <button type="button" class="ghost-btn" id="eyesClosedBtn" data-i18n="eyesClosedBtn">
+          Eyes-Closed Mode
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Meditative Stage -->
+    <main class="stage">
+      <div class="halo-wrapper" id="haloWrapper" data-state="idle">
+        <div class="halo-ring outer"></div>
+        <div class="halo-ring inner" id="haloInner"></div>
+        <div class="halo-core">
+          <p class="spoken-word" id="spokenWord">…</p>
+          <span class="status-pill" id="statusPill" data-i18n="statusIdle">Ready to begin</span>
+        </div>
+      </div>
+
+      <!-- Thin Session Progress -->
+      <div class="progress-row">
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-meta">
+          <span id="segmentCounter">0 / 0</span>
+          <span id="estDurationLabel">—</span>
+        </div>
+      </div>
+
+      <!-- Primary Playback Controls -->
+      <div class="transport">
+        <button type="button" class="primary-btn" id="playPauseBtn" data-i18n="playBtn">
+          Begin Session
+        </button>
+        <button type="button" class="secondary-btn" id="stopBtn" data-i18n="stopBtn" disabled>
+          Reset
+        </button>
+      </div>
+
+      <!-- Alert / Error Banner -->
+      <div class="banner error-banner hidden" id="errorBanner" role="alert"></div>
+
+      <!-- Kokoro Download Progress -->
+      <div class="kokoro-progress hidden" id="kokoroProgressBox">
+        <div class="kokoro-progress-header">
+          <span id="kokoroProgressText" data-i18n="kokoroLoading">Loading Kokoro neural voice…</span>
+          <span id="kokoroProgressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill accent-gold" id="kokoroProgressFill"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Settings Panel -->
+    <section class="settings-panel" aria-label="Session Settings">
+      <!-- Quick Presets -->
+      <div class="presets-bar">
+        <span class="field-label" data-i18n="presetsLabel">Quick Presets</span>
+        <div class="preset-chips">
+          <button type="button" class="chip-btn" data-preset="quick" data-i18n="presetQuick">
+            Quick Reset (3m)
+          </button>
+          <button type="button" class="chip-btn active" data-preset="classic" data-i18n="presetClassic">
+            Classic Gaps (6m)
+          </button>
+          <button type="button" class="chip-btn" data-preset="deep" data-i18n="presetDeep">
+            Deep Stillness (12m)
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <!-- Left Column: Text & Pacing -->
+        <div class="card">
+          <div class="field">
+            <label class="field-label" data-i18n="sourceLabel">Text Source</label>
+            <div class="segmented" id="sourceToggle">
+              <button type="button" class="seg-btn active" data-source="curated" data-i18n="sourceCurated">
+                Curated
+              </button>
+              <button type="button" class="seg-btn" data-source="procedural" data-i18n="sourceProcedural">
+                Generated
+              </button>
+              <button type="button" class="seg-btn" data-source="custom" data-i18n="sourceCustom">
+                Your Text
+              </button>
+            </div>
+          </div>
+
+          <!-- Curated Picker -->
+          <div class="field" id="curatedBox">
+            <label class="field-label" for="scriptSelect" data-i18n="scriptLabel">Script</label>
+            <select id="scriptSelect" class="select-input"></select>
+            <p class="helper-text" id="scriptDesc"></p>
+          </div>
+
+          <!-- Procedural Generator Controls -->
+          <div class="field hidden" id="proceduralBox">
+            <div class="field-row">
+              <label class="field-label" for="durationSlider" data-i18n="durationLabel">
+                Target Duration
+              </label>
+              <span class="value-badge" id="durationValue">6 min</span>
+            </div>
+            <input type="range" id="durationSlider" min="3" max="15" step="1" value="6" />
+            <div class="procedural-actions">
+              <button type="button" class="secondary-btn small" id="regenerateBtn" data-i18n="regenerateBtn">
+                Generate New
+              </button>
+            </div>
+            <textarea id="proceduralPreview" class="text-input compact" rows="4" readonly></textarea>
+          </div>
+
+          <!-- Custom Paste Box -->
+          <div class="field hidden" id="customBox">
+            <textarea
+              id="customTextInput"
+              class="text-input"
+              rows="5"
+              data-i18n-placeholder="customPlaceholder"
+              placeholder="Paste any calm passage, poem, or reflection here..."
+            ></textarea>
+          </div>
+
+          <!-- Chunking Mode Toggle -->
+          <div class="field">
+            <label class="field-label" data-i18n="chunkLabel">Pacing Style</label>
+            <div class="segmented" id="chunkToggle">
+              <button type="button" class="seg-btn active" data-chunk="word" data-i18n="chunkWord">
+                Word by Word
+              </button>
+              <button type="button" class="seg-btn" data-chunk="phrase" data-i18n="chunkPhrase">
+                Micro-Phrases
+              </button>
+            </div>
+          </div>
+
+          <!-- Gap & Speed Sliders -->
+          <div class="sliders-group">
+            <div class="field">
+              <div class="field-row">
+                <label class="field-label" for="startGapSlider" data-i18n="startGapLabel">
+                  Starting Gap
+                </label>
+                <span class="value-badge" id="startGapValue">1.2 s</span>
+              </div>
+              <input type="range" id="startGapSlider" min="0.5" max="3.5" step="0.1" value="1.2" />
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <label class="field-label" for="maxGapSlider" data-i18n="maxGapLabel">
+                  Deepest Gap
+                </label>
+                <span class="value-badge" id="maxGapValue">6.0 s</span>
+              </div>
+              <input type="range" id="maxGapSlider" min="2.0" max="18.0" step="0.5" value="6.0" />
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <label class="field-label" for="rateSlider" data-i18n="rateLabel">
+                  Speech Speed
+                </label>
+                <span class="value-badge" id="rateValue">0.85×</span>
+              </div>
+              <input type="range" id="rateSlider" min="0.6" max="1.05" step="0.05" value="0.85" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Voice & Audio Environment -->
+        <div class="card">
+          <div class="field">
+            <label class="field-label" data-i18n="engineLabel">Voice Engine</label>
+            <div class="segmented" id="engineToggle">
+              <button type="button" class="seg-btn active" data-engine="webspeech" data-i18n="engineWebSpeech">
+                Web Speech (Instant)
+              </button>
+              <button type="button" class="seg-btn" data-engine="kokoro" data-i18n="engineKokoro">
+                Kokoro Neural (Local AI)
+              </button>
+            </div>
+            <p class="helper-text hidden" id="kokoroHint" data-i18n="kokoroLoadHint">
+              First use downloads ~90 MB model (cached offline afterwards).
+            </p>
+            <p class="notice-box hidden" id="kokoroLangNotice" data-i18n="kokoroLangNotice"></p>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="voiceSelect" data-i18n="voiceLabel">Voice</label>
+            <select id="voiceSelect" class="select-input"></select>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="ambientSelect" data-i18n="ambientLabel">
+              Gap Audio Bed
+            </label>
+            <select id="ambientSelect" class="select-input">
+              <option value="room" data-i18n="ambientRoom">Soft Room Tone (Bluetooth safe)</option>
+              <option value="brown" data-i18n="ambientBrown">Warm Brown Noise</option>
+              <option value="off" data-i18n="ambientOff">Pure Silence</option>
+            </select>
+          </div>
+
+          <div class="toggles-stack">
+            <label class="checkbox-row">
+              <input type="checkbox" id="chimeToggle" checked />
+              <span data-i18n="chimeLabel">Gentle Start / End Bell</span>
+            </label>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="hideTextToggle" />
+              <span data-i18n="hideTextLabel">Hide text while playing</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Eyes-Closed Overlay -->
+  <div class="eyes-closed-overlay hidden" id="eyesClosedOverlay">
+    <div class="dim-breath-dot"></div>
+    <p class="dim-hint" data-i18n="exitEyesClosed">Tap or press Esc to show controls</p>
+  </div>
+
+  <script type="module" src="js/ui/app.js"></script>
+</body>
+</html>
