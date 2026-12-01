@@ -77,7 +77,7 @@ export class SessionPlayer {
     this.ambientEngine.ensureContext();
 
     try {
-      await adapter.init();
+      await adapter.init(options);
     } catch (err) {
       if (token !== this.runToken) return;
       this.setState('idle');

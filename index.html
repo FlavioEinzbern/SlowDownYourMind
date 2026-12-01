@@ -68,14 +68,14 @@
       <!-- Alert / Error Banner -->
       <div class="banner error-banner hidden" id="errorBanner" role="alert"></div>
 
-      <!-- Kokoro Download Progress -->
-      <div class="kokoro-progress hidden" id="kokoroProgressBox">
+      <!-- Local Neural Engine Download Progress -->
+      <div class="kokoro-progress hidden" id="engineProgressBox">
         <div class="kokoro-progress-header">
-          <span id="kokoroProgressText" data-i18n="kokoroLoading">Loading Kokoro neural voice…</span>
-          <span id="kokoroProgressPct">0%</span>
+          <span id="engineProgressText" data-i18n="engineLoading">Loading local neural voice…</span>
+          <span id="engineProgressPct">0%</span>
         </div>
         <div class="progress-track">
-          <div class="progress-fill accent-gold" id="kokoroProgressFill"></div>
+          <div class="progress-fill accent-gold" id="engineProgressFill"></div>
         </div>
       </div>
     </main>
@@ -202,18 +202,25 @@
         <div class="card">
           <div class="field">
             <label class="field-label" data-i18n="engineLabel">Voice Engine</label>
-            <div class="segmented" id="engineToggle">
+            <div class="segmented wrap" id="engineToggle">
               <button type="button" class="seg-btn active" data-engine="webspeech" data-i18n="engineWebSpeech">
-                Web Speech (Instant)
+                Web Speech
               </button>
               <button type="button" class="seg-btn" data-engine="kokoro" data-i18n="engineKokoro">
-                Kokoro Neural (Local AI)
+                Kokoro
+              </button>
+              <button type="button" class="seg-btn" data-engine="piper" data-i18n="enginePiper">
+                Piper
+              </button>
+              <button type="button" class="seg-btn" data-engine="transformers" data-i18n="engineTransformers">
+                Transformers.js
+              </button>
+              <button type="button" class="seg-btn" data-engine="sherpa" data-i18n="engineSherpa">
+                Sherpa-ONNX
               </button>
             </div>
-            <p class="helper-text hidden" id="kokoroHint" data-i18n="kokoroLoadHint">
-              First use downloads ~90 MB model (cached offline afterwards).
-            </p>
-            <p class="notice-box hidden" id="kokoroLangNotice" data-i18n="kokoroLangNotice"></p>
+            <p class="helper-text hidden" id="engineHint"></p>
+            <p class="notice-box hidden" id="engineLangNotice"></p>
           </div>
 
           <div class="field">

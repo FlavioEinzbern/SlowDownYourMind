@@ -7,6 +7,9 @@ import {
 import { AmbientEngine } from '../audio/ambientEngine.js';
 import { WebSpeechAdapter } from '../audio/webSpeechAdapter.js';
 import { KokoroAdapter } from '../audio/kokoroAdapter.js';
+import { PiperAdapter } from '../audio/piperAdapter.js';
+import { TransformersAdapter } from '../audio/transformersAdapter.js';
+import { SherpaAdapter } from '../audio/sherpaAdapter.js';
 import {
   YouTubeEngine,
   extractYouTubeId,
@@ -28,10 +31,13 @@ const defaultState = {
   scriptId: 'en-spaces',
   duration: 6,
   chunkMode: 'word', // 'word' | 'phrase'
-  engine: 'webspeech', // 'webspeech' | 'kokoro'
+  engine: 'webspeech', // 'webspeech' | 'kokoro' | 'piper' | 'transformers' | 'sherpa'
   voiceByEngine: {
     webspeech: {},
     kokoro: 'af_heart',
+    piper: {},
+    transformers: {},
+    sherpa: '0',
   },
   startGap: 1.2,
   maxGap: 6.0,
@@ -78,6 +84,21 @@ function savePrefs() {
 const ambientEngine = new AmbientEngine();
 const webSpeech = new WebSpeechAdapter();
 const kokoro = new KokoroAdapter(ambientEngine);
+const piper = new PiperAdapter(ambientEngine);
+const transformers = new TransformersAdapter(ambientEngine);
+const sherpa = new SherpaAdapter(ambientEngine);
+
+const ADAPTERS = {
+  webspeech: webSpeech,
+  kokoro,
+  piper,
+  transformers,
+  sherpa,
+};
+
+function getAdapter(engineId = state.engine) {
+  return ADAPTERS[engineId] || webSpeech;
+}
 
 // DOM references
 const el = {
@@ -91,12 +112,12 @@ const el = {
   playPauseBtn: document.getElementById('playPauseBtn'),
   stopBtn: document.getElementById('stopBtn'),
   errorBanner: document.getElementById('errorBanner'),
-  kokoroProgressBox: document.getElementById('kokoroProgressBox'),
-  kokoroProgressText: document.getElementById('kokoroProgressText'),
-  kokoroProgressPct: document.getElementById('kokoroProgressPct'),
-  kokoroProgressFill: document.getElementById('kokoroProgressFill'),
-  kokoroHint: document.getElementById('kokoroHint'),
-  kokoroLangNotice: document.getElementById('kokoroLangNotice'),
+  engineProgressBox: document.getElementById('engineProgressBox'),
+  engineProgressText: document.getElementById('engineProgressText'),
+  engineProgressPct: document.getElementById('engineProgressPct'),
+  engineProgressFill: document.getElementById('engineProgressFill'),
+  engineHint: document.getElementById('engineHint'),
+  engineLangNotice: document.getElementById('engineLangNotice'),
   scriptSelect: document.getElementById('scriptSelect'),
   scriptDesc: document.getElementById('scriptDesc'),
   curatedBox: document.getElementById('curatedBox'),
@@ -347,9 +368,27 @@ function populateScripts() {
   el.scriptDesc.textContent = active ? active.description : '';
 }
 
+function getSavedVoice(engineId, lang) {
+  const slot = state.voiceByEngine[engineId];
+  if (typeof slot === 'string') return slot;
+  if (slot && typeof slot === 'object') return slot[lang];
+  return '';
+}
+
+function setSavedVoice(engineId, lang, voiceId) {
+  if (engineId === 'kokoro' || engineId === 'sherpa') {
+    state.voiceByEngine[engineId] = voiceId;
+  } else {
+    if (!state.voiceByEngine[engineId] || typeof state.voiceByEngine[engineId] !== 'object') {
+      state.voiceByEngine[engineId] = {};
+    }
+    state.voiceByEngine[engineId][lang] = voiceId;
+  }
+}
+
 function populateVoices() {
   el.voiceSelect.innerHTML = '';
-  const adapter = state.engine === 'kokoro' ? kokoro : webSpeech;
+  const adapter = getAdapter();
   const voices = adapter.getVoices(state.lang);
 
   if (voices.length === 0) {
@@ -367,27 +406,52 @@ function populateVoices() {
     el.voiceSelect.appendChild(opt);
   });
 
-  const saved =
-    state.engine === 'kokoro'
-      ? state.voiceByEngine.kokoro
-      : state.voiceByEngine.webspeech[state.lang];
+  const saved = getSavedVoice(state.engine, state.lang);
 
   if (saved && voices.some((v) => v.id === saved)) {
     el.voiceSelect.value = saved;
   } else {
     el.voiceSelect.value = voices[0].id;
-    if (state.engine === 'kokoro') {
-      state.voiceByEngine.kokoro = voices[0].id;
-    } else {
-      state.voiceByEngine.webspeech[state.lang] = voices[0].id;
-    }
+    setSavedVoice(state.engine, state.lang, voices[0].id);
   }
 }
 
 function updateEngineNotices() {
-  const isKokoro = state.engine === 'kokoro';
-  el.kokoroHint.classList.toggle('hidden', !isKokoro || kokoro.isReady());
-  el.kokoroLangNotice.classList.toggle('hidden', !isKokoro || state.lang === 'en');
+  const hintKeyMap = {
+    kokoro: 'kokoroLoadHint',
+    piper: 'piperLoadHint',
+    transformers: 'transformersLoadHint',
+    sherpa: 'sherpaLoadHint',
+  };
+
+  const hintKey = hintKeyMap[state.engine];
+  const adapter = getAdapter();
+  const selectedVoice = el.voiceSelect.value;
+  const alreadyReady =
+    typeof adapter.isReady === 'function' ? adapter.isReady(selectedVoice) : true;
+
+  if (hintKey && !alreadyReady) {
+    el.engineHint.textContent = t(state.lang, hintKey);
+    el.engineHint.classList.remove('hidden');
+  } else {
+    el.engineHint.classList.add('hidden');
+  }
+
+  const noticeKey =
+    state.lang !== 'en' && state.engine === 'kokoro'
+      ? 'kokoroLangNotice'
+      : state.lang !== 'en' && state.engine === 'sherpa'
+        ? 'sherpaLangNotice'
+        : state.lang !== 'en' && state.engine === 'transformers'
+          ? 'transformersLangNotice'
+          : null;
+
+  if (noticeKey) {
+    el.engineLangNotice.textContent = t(state.lang, noticeKey);
+    el.engineLangNotice.classList.remove('hidden');
+  } else {
+    el.engineLangNotice.classList.add('hidden');
+  }
 }
 
 function applyTranslations() {
@@ -501,25 +565,33 @@ const player = new SessionPlayer({
   },
 });
 
-// Kokoro loading progress feedback
-kokoro.onProgress = ({ progress, message, ready }) => {
-  if (ready) {
-    el.kokoroProgressText.textContent = t(state.lang, 'kokoroReady');
-    el.kokoroProgressPct.textContent = '100%';
-    el.kokoroProgressFill.style.width = '100%';
-    populateVoices();
-    updateEngineNotices();
-    setTimeout(() => {
-      el.kokoroProgressBox.classList.add('hidden');
-    }, 1500);
-    return;
-  }
-  el.kokoroProgressBox.classList.remove('hidden');
-  el.kokoroProgressText.textContent = message || t(state.lang, 'kokoroLoading');
-  const clamped = Math.max(0, Math.min(100, progress || 0));
-  el.kokoroProgressPct.textContent = `${clamped}%`;
-  el.kokoroProgressFill.style.width = `${clamped}%`;
-};
+// Shared loading progress feedback for local neural engines
+function attachProgressHandler(engineId, adapter) {
+  adapter.onProgress = ({ progress, message, ready }) => {
+    if (state.engine !== engineId) return;
+    if (ready) {
+      el.engineProgressText.textContent = t(state.lang, 'engineReady');
+      el.engineProgressPct.textContent = '100%';
+      el.engineProgressFill.style.width = '100%';
+      populateVoices();
+      updateEngineNotices();
+      setTimeout(() => {
+        el.engineProgressBox.classList.add('hidden');
+      }, 1500);
+      return;
+    }
+    el.engineProgressBox.classList.remove('hidden');
+    el.engineProgressText.textContent = message || t(state.lang, 'engineLoading');
+    const clamped = Math.max(0, Math.min(100, progress || 0));
+    el.engineProgressPct.textContent = `${clamped}%`;
+    el.engineProgressFill.style.width = `${clamped}%`;
+  };
+}
+
+attachProgressHandler('kokoro', kokoro);
+attachProgressHandler('piper', piper);
+attachProgressHandler('transformers', transformers);
+attachProgressHandler('sherpa', sherpa);
 
 webSpeech.onVoicesUpdated = () => {
   if (state.engine === 'webspeech') {
@@ -580,7 +652,7 @@ function startOrTogglePlayback() {
     baseRate: state.rate,
   });
 
-  const adapter = state.engine === 'kokoro' ? kokoro : webSpeech;
+  const adapter = getAdapter();
   const voiceId = el.voiceSelect.value;
 
   const activeYtId = getActiveYouTubeId();
@@ -642,6 +714,7 @@ document.querySelectorAll('#engineToggle .seg-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.engine = btn.dataset.engine;
     setActiveSegmentButton('#engineToggle', 'engine', state.engine);
+    el.engineProgressBox.classList.add('hidden');
     savePrefs();
     populateVoices();
     updateEngineNotices();
@@ -741,11 +814,8 @@ el.rateSlider.addEventListener('input', () => {
 });
 
 el.voiceSelect.addEventListener('change', () => {
-  if (state.engine === 'kokoro') {
-    state.voiceByEngine.kokoro = el.voiceSelect.value;
-  } else {
-    state.voiceByEngine.webspeech[state.lang] = el.voiceSelect.value;
-  }
+  setSavedVoice(state.engine, state.lang, el.voiceSelect.value);
+  updateEngineNotices();
   savePrefs();
 });
 
