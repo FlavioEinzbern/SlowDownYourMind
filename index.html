@@ -232,6 +232,99 @@
             </select>
           </div>
 
+          <!-- YouTube Background Audio -->
+          <div class="yt-section">
+            <div class="field">
+              <div class="field-row yt-header-row">
+                <label class="field-label" for="ytTrackSelect" data-i18n="ytLabel">
+                  YouTube Background
+                </label>
+                <div class="yt-header-actions hidden" id="ytHeaderActions">
+                  <button
+                    type="button"
+                    class="secondary-btn tiny"
+                    id="ytPreviewBtn"
+                    data-i18n="ytPreviewPlay"
+                  >
+                    Preview
+                  </button>
+                  <button
+                    type="button"
+                    class="ghost-btn tiny"
+                    id="ytTogglePlayerBtn"
+                    data-i18n="ytHidePlayer"
+                  >
+                    Hide video
+                  </button>
+                </div>
+              </div>
+              <select id="ytTrackSelect" class="select-input">
+                <option value="off" data-i18n="ytTrackOff">Off</option>
+                <option value="RqzGzwTY-6w" data-i18n="ytTrackBrown">
+                  Smoothed Brown Noise (8h)
+                </option>
+                <option value="Og40mpl8VNc" data-i18n="ytTrackWhite">
+                  Soft White Noise (10h)
+                </option>
+                <option value="HWgOhngBGZo" data-i18n="ytTrackRain">
+                  Soft Rain on Forest Cabin
+                </option>
+                <option value="xIhQSvwlxEM" data-i18n="ytTrackOcean">
+                  Ocean Waves (12h)
+                </option>
+                <option value="custom" data-i18n="ytTrackCustom">Custom YouTube Link…</option>
+              </select>
+            </div>
+
+            <!-- Custom YouTube URL Input -->
+            <div class="field hidden" id="ytCustomBox">
+              <div class="yt-url-row">
+                <input
+                  type="url"
+                  id="ytCustomUrl"
+                  class="text-input yt-url-input"
+                  autocomplete="off"
+                  spellcheck="false"
+                  data-i18n-placeholder="ytCustomPlaceholder"
+                  placeholder="Paste YouTube URL or video ID..."
+                />
+                <button
+                  type="button"
+                  class="secondary-btn small"
+                  id="ytApplyUrlBtn"
+                  data-i18n="ytApplyBtn"
+                >
+                  Load
+                </button>
+              </div>
+              <p class="helper-text hidden" id="ytCustomMeta"></p>
+            </div>
+
+            <!-- Volume, Auto-Duck, Status & Compact Video Preview -->
+            <div class="yt-controls hidden" id="ytControlsBox">
+              <div class="field">
+                <div class="field-row">
+                  <label class="field-label" for="ytVolumeSlider" data-i18n="ytVolumeLabel">
+                    YouTube Volume
+                  </label>
+                  <span class="value-badge" id="ytVolumeValue">30%</span>
+                </div>
+                <input type="range" id="ytVolumeSlider" min="0" max="100" step="1" value="30" />
+              </div>
+
+              <label class="checkbox-row">
+                <input type="checkbox" id="ytDuckToggle" checked />
+                <span data-i18n="ytDuckLabel">Lower volume while speaking (auto-duck)</span>
+              </label>
+
+              <p class="notice-box yt-error hidden" id="ytErrorBox" role="alert"></p>
+
+              <div class="yt-player-wrap" id="ytPlayerWrap">
+                <div id="ytPlayerMount"></div>
+              </div>
+            </div>
+          </div>
+
           <div class="toggles-stack">
             <label class="checkbox-row">
               <input type="checkbox" id="chimeToggle" checked />

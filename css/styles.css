@@ -528,6 +528,91 @@ input[type='range'] {
   cursor: pointer;
 }
 
+/* YouTube Background Section */
+.yt-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.yt-header-row {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.yt-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.secondary-btn.tiny,
+.ghost-btn.tiny {
+  padding: 4px 10px;
+  font-size: 0.75rem;
+}
+
+.secondary-btn.tiny.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.yt-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.yt-url-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+  font-size: 0.84rem;
+}
+
+.yt-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.yt-error {
+  background: rgba(226, 135, 135, 0.12);
+  border-color: rgba(226, 135, 135, 0.32);
+  color: var(--danger);
+}
+
+.yt-player-wrap {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 215px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #080a0e;
+  transition: opacity 0.25s ease, max-height 0.25s ease, border-color 0.25s ease;
+}
+
+.yt-player-wrap iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+/* Keep iframe mounted (not display:none) when collapsed so audio keeps playing */
+.yt-player-wrap.collapsed {
+  height: 0;
+  max-height: 0;
+  aspect-ratio: auto;
+  opacity: 0;
+  border-width: 0;
+  pointer-events: none;
+}
+
 /* Eyes-Closed Mode Overlay */
 .eyes-closed-overlay {
   position: fixed;
